@@ -1,0 +1,22 @@
+{
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vitest": "^2.1.9",
+    "playwright": "^1.62.1"
+  },
+  "name": "docx-editor-engine",
+  "private": true,
+  "scripts": {
+    "backend": "cargo run --manifest-path rust-docx/Cargo.toml",
+    "build": "npm run build --workspace=@quick-editor/word",
+    "dev": "npm run dev --workspace=@quick-editor/word",
+    "test": "vitest run",
+    "typecheck": "npm run typecheck --workspaces",
+    "preview": "npm run preview --workspace=@quick-editor/word",
+    "test:browser": "node scripts/browser-smoke.mjs"
+  },
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ]
+}
