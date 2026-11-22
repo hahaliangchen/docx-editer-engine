@@ -1,6 +1,6 @@
 # docx-editor-engine
 
-独立运行的 Word `.docx` 编辑器，也可以作为 QuickAgent 随包插件。文档内核、Word 编辑界面和 OOXML 服务分别维护。
+共用同一套事务与历史内核的 Word 和 Markdown 编辑器，可独立运行，也可作为 QuickAgent 随包插件。
 
 ## 本地开发
 
@@ -32,7 +32,7 @@ QuickAgent 为本地服务分配端口。工具由宿主以 `bin/word-server --t
 
 ## 复用通用内核
 
-`packages/editor-core` 不依赖 Word。新的代码编辑器可以实现 `DocumentAdapter<TextBuffer, TextEditOp>`：在 `apply` 中原子地应用编辑操作并返回逆操作，按需提供大纲、统计和查找。把适配器和初始文档传给 `EditorStore`，直接获得修订、撤销/重做与脏状态。`CommandRegistry`、`Keymap`、搜索装饰和 Workbench 布局也可复用；PieceTable、语法分析、虚拟行视口仍由代码编辑器自己实现。
+`packages/editor-core` 不依赖 Word。纯文本编辑器可直接复用 `TextBufferAdapter`、可逆的 `TextReplaceOp` 和 UTF-16 行列索引；其它模型可实现自己的 `DocumentAdapter`。把适配器和初始文档传给 `EditorStore`，直接获得修订、撤销/重做与脏状态。`CommandRegistry`、`Keymap`、搜索装饰和 Workbench 布局也可复用；PieceTable、语法分析、虚拟行视口仍由代码编辑器自己实现。
 
 `packages/word-editor` 只负责 Word AST、可逆操作和纸面编辑界面；`rust-docx` 负责文件容器、OOXML 增量写回、HTTP 和工具。未改动的文档返回原始文件，编辑后保留未识别的包部件。编辑视图只展示支持的 OOXML 特性，不等同于 Word 的全量排版；不能安全改写的复杂结构会报错。
 
@@ -48,3 +48,9 @@ RUSTFLAGS=-Dwarnings cargo test --locked --manifest-path rust-docx/Cargo.toml
 保留 Rust 服务和 Vite 开发页运行后，执行 `npm run test:browser`。使用 Playwright Chromium（`npx playwright install chromium`），或者设置 `CHROME_PATH` 指向现有 Chrome。测试会下载并重新导入实际 `.docx`，逐项比对内容和样式。
 
 运行 `npm run preview` 后，可设置 `WORD_URL=http://127.0.0.1:4173/ WORD_PRODUCTION=1` 执行同一脚本；测试会故意延迟 CSS 并验证首次内容绘制不会早于样式加载。使用 `WORD_HOST=1` 并把 `WORD_URL` 指向 QuickAgent 的 `/agent/` 页面，可在真实插件 iframe 内运行编辑与往返用例。
+
+## Markdown 编辑器
+
+`npm run dev:md` 启动开发页（127.0.0.1:5174）；`npm run build:md` 后用 `npm run preview:md` 启动生产预览（127.0.0.1:4174）。生产预览运行时可执行 `npm run test:browser:md`，也可以用 `CHROME_PATH` 指定 Chrome、用 `MD_SCREENSHOTS` 输出视觉验收图；`MD_HOST=1` 和 `MD_URL` 用于 QuickAgent 的 /agent/ 页面。
+
+`./scripts/bundle-markdown.sh` 默认部署到 `/home/goodtime/Documents/project/codex-workspace-mcp/bundled_plugins/markdown`，也接受显式目标路径。重启 QuickAgent 后，可从「办公创作台」打开「Markdown 编辑器」。此包只有静态资源、无需配置本地服务。预览不执行原始 HTML、不自动请求网络图片；导出的 HTML 包含内联 SVG 与数学字体，可离线打开。导入 UTF-8 文档保留 BOM 和首个换行符类型，混用的换行符会统一为该类型。

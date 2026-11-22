@@ -50,7 +50,7 @@ check_target() {
 check_target
 
 cd -- "$repo"
-npm run build
+npm run build:word
 cargo build --release --locked --manifest-path rust-docx/Cargo.toml --target-dir "$repo/rust-docx/target" --bin rust-docx
 
 # Put the entire validated payload on the target filesystem before any rename.
