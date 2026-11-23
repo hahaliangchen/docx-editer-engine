@@ -1,3 +1,4 @@
+import { connectStudio, fetchStudioFile, preview } from './quickagent-preview'
 import { CommandRegistry, DecorationStore, EditorStore, Keymap, SearchController, type Match } from '@quick-editor/core'
 import { createWorkbench } from '@quick-editor/core/shell'
 import { editable, WordDocumentAdapter, type WordOp, replaceRange, formatRange, replacementOps, styleAt, runSlices } from './adapter'
@@ -12,7 +13,7 @@ const app = $('#app')
 const { header, sidebar, canvas, status } = createWorkbench(app)
 header.innerHTML = headerContent(); sidebar.innerHTML = sidebarContent(); status.innerHTML = statusContent()
 canvas.setAttribute('aria-label','文档画布')
-const surface = new WordSurface(canvas)
+const surface = new WordSurface(canvas, preview)
 const notice = document.createElement('div'); notice.className = 'notice'; notice.hidden = true; notice.setAttribute('role','status'); app.append(notice)
 const fileInput = $<HTMLInputElement>('#doc-file'), imageInput = $<HTMLInputElement>('#image-file')
 const title = $<HTMLInputElement>('#doc-title'), kind = $<HTMLSelectElement>('#block-type')
@@ -31,7 +32,7 @@ const buttons = (name: string) => commandButtons.filter(b => b.dataset.command =
 const disabled = (name: string, v: boolean) => { for (const b of buttons(name)) b.disabled = v }
 const pressed = (name: string, v: boolean) => { for (const b of buttons(name)) b.setAttribute('aria-pressed', String(v)) }
 const add = (name: string, run: () => void, enabled?: () => boolean) => registry.register(name, { run, enabled })
-const dispatch = (ops: WordOp[], key?: string) => store.dispatch({ ops, coalesceKey: key })
+const dispatch = (ops: WordOp[], key?: string) => { if (!preview) store.dispatch({ ops, coalesceKey: key }) }
 function inform(text: string, error = false) {
   notice.textContent = text; notice.dataset.kind = error ? 'error' : 'ok'; notice.hidden = false
   clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { notice.hidden = true }, error ? 6500 : 3500)
@@ -248,6 +249,7 @@ function zoomTo(value: number) {
   surface.zoom(Number(zoom.value)); $('.zoom-value').textContent = zoom.value + '%'
 }
 async function importDoc(file: File) {
+  if (preview) return
   if (!/\.docx$/i.test(file.name)) { inform('仅支持 .docx 文件',true); return }
   if (!maybeDiscard()) return
   const attempt = ++importAttempt, before = store, revision = store.revision
@@ -314,7 +316,7 @@ canvas.addEventListener('keydown',e => { if (['ArrowLeft','ArrowRight','ArrowUp'
 document.addEventListener('selectionchange',updateSelection)
 document.addEventListener('keydown',e => {
   if (e.key === 'Escape' && !searchBar.hidden) registry.execute('close-search',undefined)
-  else if (!(e.target instanceof HTMLInputElement && /^(z|y)$/i.test(e.key))) keymap.handle(e,registry,undefined)
+  else if (!preview && !(e.target instanceof HTMLInputElement && /^(z|y)$/i.test(e.key))) keymap.handle(e,registry,undefined)
 })
 $('#outline').addEventListener('click',e => {
   const target = e.target instanceof Element && e.target.closest<HTMLButtonElement>('[data-id]')
@@ -340,6 +342,25 @@ canvas.addEventListener('drop',e => { if (fileDrop(e)) { e.preventDefault(); can
 const narrow = matchMedia('(max-width: 720px)')
 const updateViewport = () => { sidebar.hidden = narrow.matches; pressed('outline',!sidebar.hidden) }
 narrow.addEventListener('change',updateViewport); updateViewport()
-setDoc(sampleDocument())
+setDoc(blank())
+if (preview) {
+  title.readOnly = true
+  for (const node of document.querySelectorAll<HTMLElement>('.ribbon-group, .contextbar, #save-badge, #replacement, [data-command="replace"], [data-command="replace-all"], [data-command="open"], [data-command="export"]')) {
+    if (node.querySelector('[data-command="outline"], [data-command="search"]')) {
+      for (const child of node.children) if (!(child instanceof HTMLElement && ['outline','search'].includes(child.dataset.command ?? ''))) (child as HTMLElement).style.display = 'none'
+    } else node.style.display = 'none'
+  }
+}
+const hosted = connectStudio({ kind: 'word', theme(value) { document.documentElement.dataset.theme = value }, error: report, async load(url, name, signal, reload) {
+  if (!preview && !maybeDiscard()) return
+  const before = store, revision = store.revision
+  const file = await fetchStudioFile(url, name, signal)
+  const doc = await api.parse(file)
+  if (signal.aborted || (!preview && (before !== store || (revision !== store.revision && !maybeDiscard())))) return
+  const scroll = canvas.scrollTop
+  setDoc(doc,true); online = true; renderMetadata(); inform('已载入 ' + name)
+  if (reload) canvas.scrollTop = scroll
+} })
+if (!hosted) setDoc(sampleDocument())
 void api.health().then(result => { online = result.ok }).catch(() => { online = false }).finally(renderMetadata)
 

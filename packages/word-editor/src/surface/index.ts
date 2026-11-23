@@ -10,7 +10,7 @@ export class WordSurface {
   #pages = el('div','pages')
   #editables = new Map<string, HTMLElement>()
   #zoom = 100
-  constructor(readonly canvas: HTMLElement) { this.stage.append(this.#pages); canvas.append(this.stage) }
+  constructor(readonly canvas: HTMLElement, readonly readOnly = false) { this.stage.append(this.#pages); canvas.append(this.stage) }
   zoom(value: number) { this.#zoom = value; this.stage.style.setProperty('--zoom', String(value/100)); }
   render(doc: DocxDocument) {
     this.#editables.clear(); this.#pages.replaceChildren()
@@ -55,7 +55,7 @@ export class WordSurface {
   }
   #text(b: TextBlock, label?: string) {
     const tag = b.type === 'heading' ? (['h1','h2','h3'] as const)[b.level-1] : 'p'
-    const text = el(tag, 'editable'); text.contentEditable = 'plaintext-only'; text.spellcheck = false
+    const text = el(tag, 'editable'); text.contentEditable = this.readOnly ? 'false' : 'plaintext-only'; text.spellcheck = false
     text.dataset.edit = b.id; text.setAttribute('aria-label', label ?? (b.type === 'heading' ? '标题 ' + b.level : b.type === 'list_item' ? '列表项' : '正文段落'))
     if ('align' in b) text.style.textAlign = b.align
     this.#editables.set(b.id, text); this.renderRuns(text,b.runs); return text

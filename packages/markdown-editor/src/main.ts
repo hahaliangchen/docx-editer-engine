@@ -1,3 +1,4 @@
+import { connectStudio, fetchStudioFile } from './quickagent-preview'
 import '@quick-editor/core/shell.css'
 import 'katex/dist/katex.min.css'
 import './styles/studio.css'
@@ -432,3 +433,7 @@ document.addEventListener('keydown', event => {
   keys.handle(event, commands, undefined)
 })
 setTheme(theme); updateWrap(); updateOutlineToggle(); setMode('split'); mount(sample)
+connectStudio({ kind: 'markdown', theme: setTheme, error: error => say(String(error)), async load(url, name, signal) {
+  const file = await fetchStudioFile(url,name,signal)
+  if (!signal.aborted) await openFile(file)
+} })
