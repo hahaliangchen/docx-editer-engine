@@ -1,4 +1,4 @@
-import { connectStudio, fetchStudioFile } from './quickagent-preview'
+import { connectStudio, embed, fetchStudioFile } from './quickagent-preview'
 import '@quick-editor/core/shell.css'
 import 'katex/dist/katex.min.css'
 import './styles/studio.css'
@@ -123,9 +123,15 @@ function redrawPreview() {
   void fillDiagrams(article, next.diagrams, theme, diagrams.signal)
 }
 let painted: TextDoc | undefined
+let applyingExternal = false
+function notifyEmbedChange() {
+  if (!embed || applyingExternal || parent === window) return
+  parent.postMessage({ type: 'quickagent:md-change', text: store.doc.text, dirty: store.dirty }, location.origin)
+}
 function redraw() {
   if (painted !== store.doc) {
     painted = store.doc; const doc = store.doc
+    notifyEmbedChange()
     if (source.value !== doc.text) {
       const top = source.scrollTop, left = source.scrollLeft
       source.value = doc.text; source.scrollTop = top; source.scrollLeft = left
@@ -334,13 +340,16 @@ ui.file.addEventListener('change', () => {
 })
 let dragDepth = 0
 ui.root.addEventListener('dragenter', event => {
+  if (embed) return
   if (event.dataTransfer?.types.includes('Files')) { event.preventDefault(); dragDepth++; ui.root.classList.add('drop-ready') }
 })
 ui.root.addEventListener('dragover', event => {
+  if (embed) return
   if (event.dataTransfer?.types.includes('Files')) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }
 })
-ui.root.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; ui.root.classList.remove('drop-ready') } })
+ui.root.addEventListener('dragleave', () => { if (embed) return; if (--dragDepth <= 0) { dragDepth = 0; ui.root.classList.remove('drop-ready') } })
 ui.root.addEventListener('drop', event => {
+  if (embed) return
   const file = event.dataTransfer?.files[0]
   dragDepth = 0; ui.root.classList.remove('drop-ready')
   if (file) { event.preventDefault(); void openFile(file) }
@@ -362,10 +371,16 @@ ui.sourcePane.addEventListener('click', event => {
   if ((event.target as HTMLElement).closest('[data-command=wrap]')) commands.execute('wrap', undefined)
 })
 new ResizeObserver(scheduleSourceLayout).observe(source)
-bind('open', () => ui.file.click(), 'mod+o')
-bind('new', () => { if (allowDiscard()) { mount({ title: '未命名.md', text: '' }); if (mode === 'preview') setMode('split'); source.focus() } })
-bind('sample', () => { if (allowDiscard()) { mount(sample); say('已载入示例') } })
-bind('export-md', () => { download(store.doc.title, 'md', encodeFile(store.doc.text, format)); store.markSaved(); say('已导出 Markdown') }, 'mod+s')
+bind('open', () => { if (!embed) ui.file.click() }, embed ? undefined : 'mod+o')
+bind('new', () => { if (!embed && allowDiscard()) { mount({ title: '未命名.md', text: '' }); if (mode === 'preview') setMode('split'); source.focus() } })
+bind('sample', () => { if (!embed && allowDiscard()) { mount(sample); say('已载入示例') } })
+bind('export-md', () => {
+  if (embed) {
+    if (parent !== window) parent.postMessage({ type: 'quickagent:md-save', text: store.doc.text }, location.origin)
+    return
+  }
+  download(store.doc.title, 'md', encodeFile(store.doc.text, format)); store.markSaved(); say('已导出 Markdown')
+}, 'mod+s')
 bind('export-html', () => {
   const doc = store.doc
   say('正在导出 HTML…')
@@ -432,7 +447,45 @@ document.addEventListener('keydown', event => {
   }
   keys.handle(event, commands, undefined)
 })
-setTheme(theme); updateWrap(); updateOutlineToggle(); setMode('split'); mount(sample)
+if (embed) {
+  document.documentElement.dataset.embed = 'true'
+  // Keep a single compact toolbar in embed mode: move Edit/Split/Preview switcher into formatbar.
+  const modeGroup = ui.header.querySelector('.mode-group')
+  const formatbar = ui.header.querySelector('.formatbar')
+  if (modeGroup && formatbar) {
+    formatbar.append(modeGroup)
+  }
+  collapsed = true
+}
+setTheme(theme); updateWrap(); updateOutlineToggle(); setMode('split')
+if (embed) {
+  const initialName = new URLSearchParams(location.search).get('name') || 'document.md'
+  applyingExternal = true
+  try { mount({ title: initialName, text: '' }) } finally { applyingExternal = false }
+  window.addEventListener('message', event => {
+    if (parent === window || event.source !== parent || event.origin !== location.origin) return
+    const message = event.data
+    if (message?.type === 'quickagent:md-set-content' && typeof message.text === 'string') {
+      const nextTitle = typeof message.title === 'string' && message.title ? message.title : store.doc.title
+      if (message.text !== store.doc.text || nextTitle !== store.doc.title) {
+        applyingExternal = true
+        try {
+          mount({ title: nextTitle, text: message.text })
+          if (message.markSaved !== false) { store.markSaved(); showStatus() }
+        } finally {
+          applyingExternal = false
+        }
+      } else if (message.markSaved === true) {
+        store.markSaved(); showStatus()
+      }
+    } else if (message?.type === 'quickagent:md-mark-saved') {
+      store.markSaved(); showStatus()
+    }
+  })
+  if (parent !== window) parent.postMessage({ type: 'quickagent:md-ready' }, location.origin)
+} else {
+  mount(sample)
+}
 connectStudio({ kind: 'markdown', theme: setTheme, error: error => say(String(error)), async load(url, name, signal) {
   const file = await fetchStudioFile(url,name,signal)
   if (!signal.aborted) await openFile(file)

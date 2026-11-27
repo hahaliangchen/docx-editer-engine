@@ -1,6 +1,7 @@
 export type Theme = 'light' | 'dark';
 const params = new URLSearchParams(location.search);
 export const preview = params.get('mode') === 'preview';
+export const embed = params.get('mode') === 'embed';
 
 export function sameOriginFile(input: string): URL {
   const url = new URL(input, location.origin);
