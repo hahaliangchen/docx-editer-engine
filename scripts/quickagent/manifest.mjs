@@ -52,7 +52,10 @@ const command_tools = [
 ]
 const manifest = {
   version: 1, id: 'word', library: 'word', title: 'Word 编辑器', enabled_by_default: true, skill: 'SKILL.md',
-  pages: [{ id: 'studio', title: 'Word 编辑器', entry: 'page/index.html', renderer: 'html' }],
+  pages: [
+    { id: 'studio', title: 'Word 编辑器', entry: 'page/index.html', renderer: 'html' },
+    { id: 'studio-iced', title: 'Word 编辑器（原生）', entry: 'bin/word-iced', renderer: 'iced' },
+  ],
   local_service: { program }, tools: command_tools.map(t => t.name), command_tools,
 }
 
@@ -64,8 +67,8 @@ const stylesheet = html.match(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="(\.\/a
 const module = html.match(/<script\b[^>]*\btype="module"[^>]*\bsrc="(\.\/assets\/[\w.-]+\.js)"[^>]*>/)?.[1]
 assert.ok(stylesheet && module && html.indexOf('rel="stylesheet"') < html.indexOf('</head>'), 'HTML must load separate relative CSS in <head> and relative JavaScript')
 for (const asset of [stylesheet, module, 'word.svg']) accessSync(join(root, 'page', asset), constants.R_OK)
-const binary = join(root, program)
-accessSync(binary, constants.X_OK)
+const binary = join(root, process.platform === 'win32' ? program + '.exe' : program)
+accessSync(binary, process.platform === 'win32' ? constants.R_OK : constants.X_OK)
 const probe = spawnSync(binary, ['--tool'], {
   input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'word-bundle-check' }) + '\n', timeout: 3000, maxBuffer: 200 * 1024,
 })

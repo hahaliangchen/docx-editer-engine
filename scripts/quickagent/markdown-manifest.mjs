@@ -18,6 +18,12 @@ for (const ref of refs) {
   assert.match(ref, /^\.\/(?:markdown\.svg|assets\/[\w.-]+\.(?:css|js))$/, 'Nonlocal HTML reference: ' + ref)
   assert.ok(statSync(join(root, 'page', ref)).isFile(), 'Missing asset: ' + ref)
 }
-const manifest = { version: 1, id: 'markdown', library: 'markdown', title: 'Markdown 编辑器',
-  enabled_by_default: true, skill: 'SKILL.md', pages: [{ id: 'studio', title: 'Markdown 编辑器', entry, renderer: 'html' }] }
+const manifest = {
+  version: 1, id: 'markdown', library: 'markdown', title: 'Markdown 编辑器',
+  enabled_by_default: true, skill: 'SKILL.md',
+  pages: [
+    { id: 'studio', title: 'Markdown 编辑器', entry, renderer: 'html' },
+    { id: 'studio-iced', title: 'Markdown 编辑器（原生）', entry: 'bin/markdown-iced', renderer: 'iced' },
+  ],
+}
 writeFileSync(join(root, 'plugin.json'), JSON.stringify(manifest, null, 2) + '\n')

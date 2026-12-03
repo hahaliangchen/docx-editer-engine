@@ -52,6 +52,7 @@ check_target
 cd -- "$repo"
 npm run build:word
 cargo build --release --locked --manifest-path rust-docx/Cargo.toml --target-dir "$repo/rust-docx/target" --bin rust-docx
+cargo build --release --locked --manifest-path rust-iced/Cargo.toml --target-dir "$repo/rust-iced/target" --bin word-iced
 
 # Put the entire validated payload on the target filesystem before any rename.
 stage=$(mktemp -d "$parent/.word-bundle.XXXXXXXX")
@@ -73,6 +74,7 @@ payload="$stage/payload"
 install -d -m 0755 "$payload" "$payload/page" "$payload/bin"
 cp -R -- packages/word-editor/dist/. "$payload/page/"
 install -m 0755 rust-docx/target/release/rust-docx "$payload/bin/word-server"
+install -m 0755 rust-iced/target/release/word-iced "$payload/bin/word-iced"
 install -m 0644 scripts/quickagent/SKILL.md "$payload/SKILL.md"
 node scripts/quickagent/manifest.mjs "$payload"
 

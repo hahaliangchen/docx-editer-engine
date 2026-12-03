@@ -51,6 +51,7 @@ check_target
 
 cd -- "$repo"
 npm run build:md
+cargo build --release --locked --manifest-path rust-iced/Cargo.toml --target-dir "$repo/rust-iced/target" --bin markdown-iced
 
 # Put the entire validated payload on the target filesystem before any rename.
 stage=$(mktemp -d "$parent/.markdown-bundle.XXXXXXXX")
@@ -69,8 +70,9 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 payload="$stage/payload"
-install -d -m 0755 "$payload" "$payload/page"
+install -d -m 0755 "$payload" "$payload/page" "$payload/bin"
 cp -R -- packages/markdown-editor/dist/. "$payload/page/"
+install -m 0755 rust-iced/target/release/markdown-iced "$payload/bin/markdown-iced"
 install -m 0644 scripts/quickagent/markdown-SKILL.md "$payload/SKILL.md"
 node scripts/quickagent/markdown-manifest.mjs "$payload"
 
